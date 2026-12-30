@@ -139,7 +139,9 @@ final class GedcomParser {
                     case "SURN" where parentTag == "NAME":
                         individual.setSurname(parsed.value)
                         handled = true
-                    case "TITL":
+                    case "TITL" where parentTag == "INDI":
+                        // TITL also appears inside substructures such as OBJE, where it is the
+                        // media item's caption rather than the individual's title.
                         individual.setTitle(parsed.value)
                         handled = true
                     case "SEX":
