@@ -91,6 +91,8 @@ final class GedcomParser {
             let pointerId = parsePointer(parsed.value)
             let currentEventContext = contexts.last(where: { $0.eventBuilder != nil })
             let currentEventBuilder = currentEventContext?.eventBuilder
+            // Notes inside a media object or source citation describe that item, not the individual.
+            let isInsideMediaOrSource = contexts.contains(where: { $0.tag == "OBJE" || $0.tag == "SOUR" })
 
             var handled = false
             var addedContext = false
@@ -158,11 +160,11 @@ final class GedcomParser {
                             individual.primaryObjectId = pointerId
                             handled = true
                         }
-                    case "NOTE":
+                    case "NOTE" where !isInsideMediaOrSource:
                         individual.addNote(parsed.value, pointer: pointerId)
                         handled = true
                     default:
-                        if parentTag == "NOTE", parsed.tag == "CONC" || parsed.tag == "CONT" {
+                        if !isInsideMediaOrSource, parentTag == "NOTE", parsed.tag == "CONC" || parsed.tag == "CONT" {
                             individual.appendNoteContinuation(tag: parsed.tag, value: parsed.value)
                             handled = true
                         }
