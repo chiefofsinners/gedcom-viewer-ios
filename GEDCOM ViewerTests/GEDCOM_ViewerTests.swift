@@ -31,6 +31,108 @@ struct GedcomParserNameTests {
     }
 }
 
+struct GedcomParserTitleTests {
+    private let parser = GedcomParser()
+
+    @Test func usesTitleDirectlyUnderIndividual() throws {
+        let gedcom = """
+            0 HEAD
+            0 @I1@ INDI
+            1 NAME John /Smith/
+            1 TITL Duke of Example
+            0 TRLR
+            """
+        let parsed = try parser.parse(data: Data(gedcom.utf8))
+        let individual = try #require(parsed.individuals.values.first)
+        #expect(individual.title == "Duke of Example")
+        #expect(individual.displayName == "John Smith (Duke of Example)")
+    }
+
+    @Test func ignoresMediaObjectTitle() throws {
+        let gedcom = """
+            0 HEAD
+            0 @I1@ INDI
+            1 NAME John /Smith/
+            1 OBJE
+            2 FILE headstone.jpg
+            2 TITL Find a Grave memorial
+            0 TRLR
+            """
+        let parsed = try parser.parse(data: Data(gedcom.utf8))
+        let individual = try #require(parsed.individuals.values.first)
+        #expect(individual.title == nil)
+        #expect(individual.displayName == "John Smith")
+    }
+
+    @Test func mediaObjectTitleDoesNotReplaceIndividualTitle() throws {
+        let gedcom = """
+            0 HEAD
+            0 @I1@ INDI
+            1 NAME John /Smith/
+            1 TITL Duke of Example
+            1 OBJE
+            2 FILE portrait.jpg
+            3 FORM jpg
+            3 TITL Portrait of John
+            1 BIRT
+            2 DATE 1 Jan 1900
+            2 OBJE
+            3 FILE certificate.jpg
+            3 TITL Birth certificate
+            0 TRLR
+            """
+        let parsed = try parser.parse(data: Data(gedcom.utf8))
+        let individual = try #require(parsed.individuals.values.first)
+        #expect(individual.title == "Duke of Example")
+    }
+}
+
+struct GedcomParserNoteTests {
+    private let parser = GedcomParser()
+
+    @Test func ignoresMediaAndSourceNotes() throws {
+        let gedcom = """
+            0 HEAD
+            0 @I1@ INDI
+            1 NAME John /Smith/
+            1 NOTE Kept bees.
+            2 CONT Lived by the sea.
+            1 OBJE
+            2 FILE headstone.jpg
+            2 NOTE Photo is blurry.
+            3 CONT Taken in winter.
+            1 SOUR @S1@
+            2 NOTE Page is torn.
+            3 CONC Hard to read.
+            1 BIRT
+            2 DATE 1 Jan 1900
+            2 SOUR @S1@
+            3 NOTE Entry is smudged.
+            4 CONT Checked twice.
+            0 TRLR
+            """
+        let parsed = try parser.parse(data: Data(gedcom.utf8))
+        let individual = try #require(parsed.individuals.values.first)
+        #expect(individual.notes == ["Kept bees.\nLived by the sea."])
+        #expect(individual.birth?.notes == [])
+    }
+
+    /// Events the app does not model still surface their notes on the individual.
+    @Test func keepsNotesFromOtherSubstructures() throws {
+        let gedcom = """
+            0 HEAD
+            0 @I1@ INDI
+            1 NAME John /Smith/
+            1 IMMI
+            2 NOTE Arrived by ship.
+            0 TRLR
+            """
+        let parsed = try parser.parse(data: Data(gedcom.utf8))
+        let individual = try #require(parsed.individuals.values.first)
+        #expect(individual.notes == ["Arrived by ship."])
+    }
+}
+
 struct GedcomParserEventDateTests {
     private let parser = GedcomParser()
 
